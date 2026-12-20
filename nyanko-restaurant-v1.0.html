@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>にゃんこレストラン</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #38251e;
+      --paper: #fffaf2;
+      --border: #c8a88b;
+      --mint-sel: #bbf7d0;
+      --mint-line: #15803d;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", sans-serif;
+      background: linear-gradient(135deg, #e7f5ff 0%, #fff7ed 50%, #e9f9f0 100%);
+      color: var(--ink);
+    }
+
+    /* 左右2画面分割：左=2P（お客さん）、右=1P（料理人） */
+    .split-shell {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.32fr);
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    @media (max-width: 820px) and (orientation: portrait) {
+      .split-shell {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(0, 0.92fr) minmax(0, 1.28fr);
+      }
+    }
+
+    .pane {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      pointer-events: auto;
+    }
+
+    .p2-pane {
+      background: linear-gradient(180deg, #e8f6ff 0%, #fff1f7 100%);
+      border-right: 3.5px solid var(--border);
+      padding: max(8px, env(safe-area-inset-top, 8px)) 10px max(10px, env(safe-area-inset-bottom, 10px));
+      gap: 8px;
+    }
+
+    @media (max-width: 820px) and (orientation: portrait) {
+      .p2-pane {
+        border-right: none;
+        border-bottom: 3.5px solid var(--border);
+      }
+    }
+
+    .p1-pane {
+      background: linear-gradient(180deg, #fff9f0 0%, #ebfbf2 100%);
+      padding: max(8px, env(safe-area-inset-top, 8px)) 10px max(10px, env(safe-area-inset-bottom, 10px));
+      gap: 7px;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .grp {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: rgba(255, 253, 248, 0.94);
+      border: 2px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .btn {
+      min-height: 36px;
+      padding: 5px 11px;
+      border-radius: 15px;
+      border: 2px solid #fff;
+      background: #473228;
+      color: #fffdf9;
+      font-size: 0.74rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 2px 0 rgba(56, 37, 30, 0.25);
+      white-space: nowrap;
+      pointer-events: auto;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn.pink { background: linear-gradient(180deg, #ff9ebb, #ff5d8f); }
+    .btn.mint { background: linear-gradient(180deg, #74e0bc, #2fb386); color: #092b20; }
+    .btn.gold { background: linear-gradient(180deg, #ffe066, #f59f00); color: #3d2400; }
+    .btn.lav  { background: linear-gradient(180deg, #b197fc, #7950f2); }
+    .btn.sky  { background: linear-gradient(180deg, #99d5ff, #339af0); color: #0a2947; }
+    .btn.off  { opacity: 0.55; filter: grayscale(0.45); }
+    .btn.map-btn {
+      font-size: 1.05rem;
+      padding: 3px 12px;
+      background: linear-gradient(180deg, #fffdf8, #e6f6ff);
+      color: var(--ink);
+      border-color: #74c0fc;
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 2px solid var(--border);
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 68%;
+      background: linear-gradient(90deg, #63e6be, #ffd43b, #ff6b9d);
+      transition: width 0.22s ease;
+    }
+
+    .guest-canvas-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 120px;
+      border-radius: 22px;
+      border: 3px solid var(--border);
+      background: #fffdf9;
+      overflow: hidden;
+    }
+    #p2Canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    .bubble {
+      background: rgba(255, 253, 248, 0.94);
+      border: 2.5px solid var(--border);
+      border-radius: 18px;
+      padding: 7px 10px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      line-height: 1.35;
+      flex-shrink: 0;
+    }
+
+    .kitchen-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 150px;
+      border-radius: 22px;
+      border: 3px solid var(--border);
+      background: #fffaf2;
+      overflow: hidden;
+    }
+    #mainCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    /* 素材 ⬜ ボックス（タップでうす緑 #bbf7d0、再タップでもとどおり） */
+    .ing-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .ing-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 38px;
+      padding: 5px 11px;
+      border-radius: 13px;
+      border: 2.5px solid var(--border);
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 0.75rem;
+      font-weight: 900;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .ing-box.selected {
+      background: var(--mint-sel);
+      border-color: var(--mint-line);
+      color: #14532d;
+      box-shadow: 0 0 0 2px rgba(21, 128, 61, 0.2);
+    }
+    .ing-box.missing {
+      border-color: #e06666;
+      background: #fff5f5;
+    }
+
+    /* 1Pわくの内側だけに開くちずオーバーレイ（2Pには被らない） */
+    .p1-map-overlay {
+      position: absolute;
+      inset: 6px;
+      z-index: 25;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(56, 37, 30, 0.34);
+      backdrop-filter: blur(2px);
+      border-radius: 20px;
+      padding: 8px;
+    }
+    .p1-map-overlay.open { display: flex; }
+
+    .p1-map-card {
+      width: 100%;
+      height: 100%;
+      background: #fffaf2;
+      border: 3px solid var(--border);
+      border-radius: 20px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 10px 24px rgba(56, 37, 30, 0.25);
+    }
+
+    #mapCanvas {
+      flex: 1;
+      min-height: 120px;
+      width: 100%;
+      display: block;
+      border-radius: 14px;
+      border: 2.5px solid var(--border);
+      background: #f2faff;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: max(12px, env(safe-area-inset-bottom, 12px));
+      transform: translateX(-50%) translateY(12px);
+      z-index: 90;
+      background: rgba(56, 37, 30, 0.95);
+      color: #fffdf9;
+      padding: 7px 18px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 900;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="split-shell">
+    <!-- 左半分：2P（お客さん / Guest） -->
+    <section class="pane p2-pane" aria-label="2P お客さん画面">
+      <div class="bar-row">
+        <div class="grp">
+          <span class="pill">👑 2P お客さん</span>
+          <span id="p2Coins" class="pill">🪙 240</span>
+          <span id="p2Wins" class="pill">🏆 0勝</span>
+          <span id="p2CustomCnt" class="pill">📕 自作 0</span>
+        </div>
+        <div class="grp">
+          <button id="p2SwitchGuestBtn" class="btn sky" type="button">⭐ ゲスト切替</button>
+          <button id="p2OrderBtn" class="btn pink" type="button">📝 注文変更</button>
+        </div>
+      </div>
+
+      <div class="meter-track" title="2P まんぞく度">
+        <div id="satisfactionFill" class="meter-fill"></div>
+      </div>
+
+      <div class="guest-canvas-wrap">
+        <canvas id="p2Canvas"></canvas>
+      </div>
+
+      <div class="bubble">
+        <div id="p2Name" class="text-xs font-black text-[#c92a2a]">⭐ 星目ねこちゃん（2P）</div>
+        <div id="p2Order" class="font-black">注文：ねばねばおくら丼</div>
+        <div id="p2Talk" class="text-xs text-[#5c4334]">「クレヨン＆ガッシュのお庭で待ってるにゃ〜！」</div>
+      </div>
+
+      <div class="grp">
+        <button id="p2NiceBtn" class="btn gold" type="button">👏 おいしい！</button>
+        <button id="p2HmmBtn" class="btn" type="button">💦 むにゅ？</button>
+        <button id="p2PayBtn" class="btn mint" type="button">🧾 お会計</button>
+      </div>
+    </section>
+
+    <!-- 右半分：1P（料理人 / Chef） -->
+    <section class="pane p1-pane" aria-label="1P 料理人画面">
+      <div class="bar-row">
+        <div class="grp">
+          <span class="pill">🍳 にゃんこレストラン（1P）</span>
+          <button id="modeRecipeBtn" class="btn gold" type="button">📕 レシピどおりにつくる</button>
+          <button id="modeFreeBtn" class="btn lav" type="button">🔨 じゆうにつくる</button>
+          <button id="modeBattleBtn" class="btn sky" type="button">⚔️ りょうりたいけつ</button>
+        </div>
+        <div class="grp">
+          <!-- 音楽(🎵)＆効果音(🎶)トグル（スライダーなし） -->
+          <button id="bgmToggleBtn" class="btn mint" type="button" title="BGMオン/オフ">🎵 BGM</button>
+          <button id="sfxToggleBtn" class="btn gold" type="button" title="効果音オン/オフ">🎶 SFX</button>
+          <!-- 1Pわくの右上にあるちずボタン（1P内だけに開く） -->
+          <button id="openMapBtn" class="btn map-btn" type="button" title="1Pちずを開く">🖼️</button>
+        </div>
+      </div>
+
+      <div class="bar-row">
+        <div id="recipePicker" class="grp"></div>
+        <span id="stockHint" class="pill">材料を確認中</span>
+      </div>
+
+      <!-- 素材 ⬜ ボックス（タップでうす緑、再タップでもとどおり） -->
+      <div id="ingStrip" class="ing-strip"></div>
+
+      <div class="kitchen-wrap">
+        <canvas id="mainCanvas"></canvas>
+      </div>
+
+      <div class="bar-row">
+        <div class="grp">
+          <button id="cookBtn" class="btn pink" type="button">🔥 つくる</button>
+          <button id="serveBtn" class="btn mint" type="button">🍽️ 2Pに出す</button>
+          <button id="clearPlateBtn" class="btn" type="button">🧹 片づける</button>
+        </div>
+        <span id="plateStatus" class="pill">お皿：まだ空っぽ</span>
+      </div>
+
+      <!-- 1Pわくの内側専用ちずオーバーレイ -->
+      <div id="p1MapOverlay" class="p1-map-overlay" role="dialog" aria-modal="true" aria-label="にゃんこレストラン 1Pちず">
+        <div class="p1-map-card">
+          <div class="bar-row">
+            <strong class="text-xs font-black">🖼️ 1Pちず（6エリアをタップで移動・採取）</strong>
+            <button id="closeMapBtn" class="btn" type="button">✕ 閉じる</button>
+          </div>
+          <canvas id="mapCanvas"></canvas>
+          <div class="bar-row">
+            <div class="grp">
+              <button id="harvestGardenBtn" class="btn mint" type="button">🌿 にわで採取</button>
+              <button id="harvestFishBtn" class="btn sky" type="button">🎣 さかなつりばで採取</button>
+            </div>
+            <span id="mapStockPill" class="pill">🫛0 🫧0 🍓0 🐟0 🦐0</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    /**
+     * にゃんこレストラン（完全自己完結・単一HTML5 2D Canvas）
+     * - 左: 2P（お客さん）/ 右: 1P（料理人）
+     * - 1Pわく右上の 🖼️ ボタンで、1Pわくの内側だけに6エリアちずを展開
+     * - フクロウキャラなし、おにぎりねこちゃん＆クレヨン/ガッシュ風「なべ🫕」＋モードバッジ
+     * - レシピどおり（0/5在庫）、じゆうにつくる（自作レシピ保存＆出せない「むらさきのしちゅー」）
+     * - そざい ⬜ ボックスはタップでうす緑（#bbf7d0）、再タップでもとどおり
+     * - りょうりたいけつは1P側に対決場イラスト＆AIシェフ対戦
+     * - Web Audio API BGM（🎵）＆ASMR/ゲーム効果音（🎶・スライダーなし）＋LocalStorage保存
+     */
+    (function () {
+      const SAVE_KEY = 'nyanko_restaurant_split_v2';
+
+      const INGREDIENTS = {
+        okra:   { id: 'okra',   name: 'おくら', icon: '🫛', zone: 'garden' },
+        mekabu: { id: 'mekabu', name: 'めかぶ', icon: '🫧', zone: 'garden' },
+        berry:  { id: 'berry',  name: 'いちご', icon: '🍓', zone: 'garden' },
+        fish:   { id: 'fish',   name: 'さかな', icon: '🐟', zone: 'fish' },
+        shrimp: { id: 'shrimp', name: 'えび',   icon: '🦐', zone: 'fish' }
+      };
+
+      const RECIPES = [
+        { id: 'okra_bowl', name: 'ねばねばおくら丼', needs: { okra: 5, mekabu: 2 }, reward: 190, asmr: 'sizzle' },
+        { id: 'fish_soup', name: 'おさかなねば汁',   needs: { fish: 3, okra: 2 },   reward: 220, asmr: 'fish' },
+        { id: 'berry_par', name: 'いちごねばパフェ', needs: { berry: 4, mekabu: 2 }, reward: 230, asmr: 'craft' }
+      ];
+
+      const BAD_MIXES = [
+        ['berry', 'fish', 'shrimp'],
+        ['okra', 'fish', 'berry']
+      ];
+
+      const p2Canvas = document.getElementById('p2Canvas');
+      const p2Ctx = p2Canvas.getContext('2d');
+      const mainCanvas = document.getElementById('mainCanvas');
+      const mCtx = mainCanvas.getContext('2d');
+      const mapCanvas = document.getElementById('mapCanvas');
+      const mapCtx = mapCanvas.getContext('2d');
+      const p1MapOverlay = document.getElementById('p1MapOverlay');
+      const toastEl = document.getElementById('toast');
+
+      function defaultSave() {
+        return {
+          coins: 240,
+          stock: { okra: 0, mekabu: 2, berry: 2, fish: 0, shrimp: 2 },
+          customRecipes: [],
+          wins: 0,
+          bgmEnabled: true,
+          sfxEnabled: true
+        };
+      }
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return defaultSave();
+          const parsed = JSON.parse(raw);
+          return {
+            coins: typeof parsed.coins === 'number' ? parsed.coins : 240,
+            stock: Object.assign({ okra: 0, mekabu: 2, berry: 2, fish: 0, shrimp: 2 }, parsed.stock || {}),
+            customRecipes: Array.isArray(parsed.customRecipes) ? parsed.customRecipes : [],
+            wins: typeof parsed.wins === 'number' ? parsed.wins : 0,
+            bgmEnabled: parsed.bgmEnabled !== false,
+            sfxEnabled: parsed.sfxEnabled !== false
+          };
+        } catch (_) {
+          return defaultSave();
+        }
+      }
+
+      let save = loadSave();
+      let mode = 'recipe'; // 'recipe' | 'free' | 'battle'
+      let selectedRecipeId = RECIPES[0].id;
+      let selectedIngs = {};
+      let customRecipes = save.customRecipes.slice();
+      let wins = save.wins;
+      let satisfaction = 68;
+      let p2Star = true;
+      let orderIdx = 0;
+      let plate = null;
+      let battleInfo = { p1: 0, ai: 0, aiPick: '🐟', msg: '⚔️ りょうりたいけつば：AIシェフと対決！' };
+      let animTime = 0;
+      let bubbles = [];
+
+      // Web Audio API BGM & SFX
+      let audioCtx = null;
+      let bgmTimer = null;
+      let bgmStep = 0;
+
+      function persist() {
+        try {
+          save.customRecipes = customRecipes;
+          save.wins = wins;
+          localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+        } catch (_) {}
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2100);
+      }
+
+      function ensureAudio() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      function playTone(freq, dur, type, vol, delay = 0) {
+        if (!audioCtx) return;
+        try {
+          const now = audioCtx.currentTime + delay;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        } catch (_) {}
+      }
+
+      function playASMR(type) {
+        if (!save.sfxEnabled) return;
+        ensureAudio();
+        if (!audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          if (type === 'sizzle') {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(760, now + 0.14);
+            g.gain.setValueAtTime(0.06, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.start(now); osc.stop(now + 0.17);
+          } else if (type === 'bell') {
+            playTone(784, 0.18, 'sine', 0.07, 0);
+            playTone(1046.5, 0.24, 'sine', 0.06, 0.08);
+          } else if (type === 'harvest') {
+            playTone(440, 0.09, 'sine', 0.06, 0);
+            playTone(660, 0.12, 'sine', 0.06, 0.07);
+          } else if (type === 'fish') {
+            playTone(523.25, 0.1, 'triangle', 0.06, 0);
+            playTone(783.99, 0.14, 'triangle', 0.05, 0.09);
+          } else if (type === 'craft') {
+            playTone(587.33, 0.1, 'sine', 0.06, 0);
+            playTone(880, 0.14, 'sine', 0.06, 0.08);
+          } else if (type === 'purr') {
+            playTone(392, 0.11, 'sine', 0.05, 0);
+            playTone(330, 0.12, 'sine', 0.04, 0.07);
+          } else if (type === 'fail') {
+            playTone(230, 0.16, 'sawtooth', 0.05, 0);
+            playTone(145, 0.24, 'sawtooth', 0.05, 0.12);
+          } else if (type === 'battle') {
+            playTone(523.25, 0.09, 'square', 0.04, 0);
+            playTone(659.25, 0.09, 'square', 0.04, 0.08);
+            playTone(783.99, 0.18, 'square', 0.045, 0.16);
+          } else {
+            playTone(440, 0.09, 'sine', 0.05, 0);
+          }
+        } catch (_) {}
+      }
+
+      function stopBGM() {
+        if (bgmTimer !== null) {
+          clearInterval(bgmTimer);
+          bgmTimer = null;
+        }
+      }
+
+      function startBGM() {
+        stopBGM();
+        if (!save.bgmEnabled) return;
+        ensureAudio();
+        const calmNotes = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.0, 698.46];
+        const battleNotes = [440, 587.33, 659.25, 783.99, 659.25, 880, 783.99, 659.25];
+        const intervalMs = mode === 'battle' ? 280 : 420;
+
+        bgmTimer = setInterval(() => {
+          if (!save.bgmEnabled || !audioCtx || audioCtx.state !== 'running') return;
+          const seq = mode === 'battle' ? battleNotes : calmNotes;
+          const freq = seq[bgmStep % seq.length];
+          bgmStep += 1;
+          playTone(freq, mode === 'battle' ? 0.16 : 0.28, mode === 'battle' ? 'triangle' : 'sine', 0.022, 0);
+        }, intervalMs);
+      }
+
+      function drawGouacheRect(ctx, x, y, w, h, r, fill, stroke, crayon) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(x, y, Math.max(4, w), Math.max(4, h), r);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (crayon) {
+          ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+          ctx.lineWidth = 4;
+          ctx.stroke();
+        }
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // おにぎりねこちゃん（ぷにっち＆にーにー／フクロウは一切描画しない）
+      function drawOnigiriCat(ctx, x, y, scale = 1, isNiiNii = false, bob = 0) {
+        ctx.save();
+        ctx.translate(x, y + bob);
+        ctx.scale(scale, scale);
+
+        ctx.fillStyle = isNiiNii ? '#d0ebff' : '#ffe066';
+        ctx.strokeStyle = '#38251e';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(0, 38, 48, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isNiiNii ? '#e9ecef' : '#fffdf9';
+        ctx.beginPath();
+        ctx.ellipse(46, 22, 13, 8, -0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        [
+          { sx: -1, rot: -0.22 },
+          { sx: 1, rot: 0.22 }
+        ].forEach(({ sx, rot }) => {
+          ctx.save();
+          ctx.translate(sx * 27, -26);
+          ctx.rotate(rot);
+          ctx.fillStyle = isNiiNii ? '#e9ecef' : '#fffdf9';
+          ctx.beginPath();
+          ctx.moveTo(0, -18);
+          ctx.quadraticCurveTo(15, -4, 13, 14);
+          ctx.quadraticCurveTo(0, 18, -13, 14);
+          ctx.quadraticCurveTo(-15, -4, 0, -18);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isNiiNii ? '#a5d8ff' : '#ffa8b8';
+          ctx.beginPath();
+          ctx.ellipse(0, 2, 6.5, 9, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        ctx.fillStyle = isNiiNii ? '#edf2ff' : '#fffdf9';
+        ctx.beginPath();
+        ctx.moveTo(0, -45);
+        ctx.bezierCurveTo(36, -44, 52, -10, 50, 22);
+        ctx.bezierCurveTo(48, 37, 26, 40, 0, 40);
+        ctx.bezierCurveTo(-26, 40, -48, 37, -50, 22);
+        ctx.bezierCurveTo(-52, -10, -36, -44, 0, -45);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(180, 150, 125, 0.45)';
+        ctx.lineWidth = 1.6;
+        [[-22, -26], [20, -24], [-34, -4], [34, -2], [0, -33], [-14, -15], [16, -13]].forEach(([gx, gy]) => {
+          ctx.beginPath();
+          ctx.arc(gx, gy, 3.2, 0.2, Math.PI * 1.15);
+          ctx.stroke();
+        });
+
+        ctx.fillStyle = isNiiNii ? 'rgba(116, 192, 252, 0.55)' : 'rgba(255, 118, 145, 0.65)';
+        ctx.beginPath();
+        ctx.ellipse(-28, 1, 9.5, 5.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(28, 1, 9.5, 5.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#38251e';
+        ctx.lineWidth = 3.4;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-24, -13); ctx.lineTo(-12, -7); ctx.lineTo(-24, -1);
+        ctx.moveTo(24, -13);  ctx.lineTo(12, -7);  ctx.lineTo(24, -1);
+        ctx.stroke();
+
+        ctx.lineWidth = 2;
+        [[-43, -6, -54, -9], [-43, 3, -55, 5], [43, -6, 54, -9], [43, 3, 55, 5]].forEach(([x1, y1, x2, y2]) => {
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        });
+
+        ctx.fillStyle = '#ff6b8b';
+        ctx.beginPath();
+        ctx.moveTo(-10, -2); ctx.quadraticCurveTo(-5, 2, 0, -2); ctx.quadraticCurveTo(5, 2, 10, -2);
+        ctx.quadraticCurveTo(9, 15, 0, 15); ctx.quadraticCurveTo(-9, 15, -10, -2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#2b2625';
+        ctx.beginPath();
+        ctx.roundRect(-27, 15, 54, 25, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isNiiNii ? '#edf2ff' : '#fffdf9';
+        [-19, 19].forEach((px) => {
+          ctx.beginPath();
+          ctx.ellipse(px, 16, 10.5, 8.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        ctx.restore();
+      }
+
+      function drawP2Canvas() {
+        const wrap = p2Canvas.parentElement;
+        if (wrap && wrap.clientWidth > 0 && wrap.clientHeight > 0) {
+          p2Canvas.width = wrap.clientWidth;
+          p2Canvas.height = wrap.clientHeight;
+        }
+        const w = p2Canvas.width; const h = p2Canvas.height;
+        p2Ctx.clearRect(0, 0, w, h);
+
+        const bg = p2Ctx.createLinearGradient(0, 0, 0, h);
+        bg.addColorStop(0, '#e8f6ff');
+        bg.addColorStop(1, '#fff0f6');
+        p2Ctx.fillStyle = bg;
+        p2Ctx.fillRect(0, 0, w, h);
+
+        drawGouacheRect(p2Ctx, 12, h * 0.68, w - 24, h * 0.27, 20, '#ffd8a8', '#38251e', true);
+        drawOnigiriCat(p2Ctx, w * 0.5, h * 0.44, Math.min(w, h) / 185, !p2Star, Math.sin(animTime * 3.1) * 5);
+
+        drawGouacheRect(p2Ctx, 16, 14, Math.min(w - 32, 220), 34, 14, '#fffdf9', '#38251e', false);
+        p2Ctx.font = '900 12px "M PLUS Rounded 1c", sans-serif';
+        p2Ctx.fillStyle = '#38251e';
+        p2Ctx.fillText(`注文：${RECIPES[orderIdx].name}`, 26, 35);
+      }
+
+      function drawMainCanvas() {
+        const wrap = mainCanvas.parentElement;
+        if (wrap && wrap.clientWidth > 0 && wrap.clientHeight > 0) {
+          mainCanvas.width = wrap.clientWidth;
+          mainCanvas.height = wrap.clientHeight;
+        }
+        const w = mainCanvas.width; const h = mainCanvas.height;
+        mCtx.clearRect(0, 0, w, h);
+
+        if (mode === 'battle') {
+          const bg = mCtx.createLinearGradient(0, 0, 0, h);
+          bg.addColorStop(0, '#f3f0ff');
+          bg.addColorStop(1, '#ffe8cc');
+          mCtx.fillStyle = bg;
+          mCtx.fillRect(0, 0, w, h);
+
+          drawGouacheRect(mCtx, 14, 14, w - 28, h - 28, 22, 'rgba(255,253,249,0.72)', '#7950f2', true);
+          mCtx.font = '900 15px "M PLUS Rounded 1c", sans-serif';
+          mCtx.fillStyle = '#38251e';
+          mCtx.textAlign = 'center';
+          mCtx.fillText('⚔️ りょうりたいけつば（1P おにぎりねこ vs AIシェフ）', w * 0.5, 42);
+
+          drawOnigiriCat(mCtx, w * 0.25, h * 0.55, Math.min(w, h) / 230, false, Math.sin(animTime * 4) * 4);
+          mCtx.fillText(`1P: ${battleInfo.p1}pt`, w * 0.25, h * 0.87);
+
+          drawOnigiriCat(mCtx, w * 0.75, h * 0.55, Math.min(w, h) / 230, true, Math.cos(animTime * 4) * 4);
+          mCtx.fillText(`AI ${battleInfo.aiPick}: ${battleInfo.ai}pt`, w * 0.75, h * 0.87);
+          mCtx.textAlign = 'left';
+          return;
+        }
+
+        const bg = mCtx.createLinearGradient(0, 0, 0, h);
+        bg.addColorStop(0, '#fff9f0');
+        bg.addColorStop(1, '#d3f9d8');
+        mCtx.fillStyle = bg;
+        mCtx.fillRect(0, 0, w, h);
+
+        drawGouacheRect(mCtx, 14, h * 0.58, w - 28, h * 0.36, 22, '#f4d3a8', '#38251e', true);
+        drawOnigiriCat(mCtx, w * 0.18, h * 0.37, Math.min(w, h) / 255, false, Math.sin(animTime * 2.6) * 3);
+
+        const cx = w * 0.54;
+        const cy = h * 0.63;
+        const potLabel = mode === 'free' ? 'じゆうでつくる！' : 'レシピでつくる！';
+        const potScale = Math.max(0.72, Math.min(1.18, Math.min(w, h) / 260));
+
+        const badgeW = Math.min(198, Math.max(140, w * 0.36));
+        const badgeY = Math.max(10, cy - 98 * potScale);
+        drawGouacheRect(
+          mCtx,
+          cx - badgeW * 0.5,
+          badgeY,
+          badgeW,
+          30,
+          14,
+          mode === 'free' ? '#e5dbff' : '#fff3bf',
+          '#38251e',
+          false
+        );
+        mCtx.font = '900 12px "M PLUS Rounded 1c", sans-serif';
+        mCtx.fillStyle = '#38251e';
+        mCtx.textAlign = 'center';
+        mCtx.fillText(`🫕 ${potLabel}`, cx, badgeY + 19);
+
+        mCtx.save();
+        mCtx.translate(cx, cy + 16);
+        mCtx.scale(potScale, potScale);
+
+        mCtx.fillStyle = mode === 'free' ? '#9775fa' : '#ff922b';
+        mCtx.strokeStyle = '#38251e';
+        mCtx.lineWidth = 3;
+        mCtx.beginPath();
+        mCtx.roundRect(-94, -14, 22, 16, 8);
+        mCtx.roundRect(72, -14, 22, 16, 8);
+        mCtx.fill();
+        mCtx.stroke();
+
+        mCtx.fillStyle = plate && plate.isPurpleStew ? '#845ef7' : (mode === 'free' ? '#d0bfff' : '#ffd8a8');
+        mCtx.beginPath();
+        mCtx.moveTo(-76, -24);
+        mCtx.quadraticCurveTo(-82, 34, -52, 42);
+        mCtx.lineTo(52, 42);
+        mCtx.quadraticCurveTo(82, 34, 76, -24);
+        mCtx.closePath();
+        mCtx.fill();
+        mCtx.stroke();
+
+        mCtx.beginPath();
+        mCtx.ellipse(0, -24, 80, 22, 0, 0, Math.PI * 2);
+        mCtx.fillStyle = plate
+          ? (plate.isPurpleStew ? '#7950f2' : '#8ce99a')
+          : (mode === 'free' ? '#f3f0ff' : '#fffdf9');
+        mCtx.fill();
+        mCtx.stroke();
+
+        mCtx.fillStyle = '#38251e';
+        [-42, 0, 42].forEach((lx) => {
+          mCtx.beginPath();
+          mCtx.roundRect(lx - 6, 40, 12, 9, 4);
+          mCtx.fill();
+        });
+
+        const selKeys = Object.keys(selectedIngs);
+        mCtx.font = '900 11.5px "M PLUS Rounded 1c", sans-serif';
+        mCtx.fillStyle = plate && plate.isPurpleStew ? '#fffdf9' : '#38251e';
+        mCtx.textAlign = 'center';
+        mCtx.textBaseline = 'middle';
+        if (plate) {
+          mCtx.fillText(plate.isPurpleStew ? '💜 むらさきのしちゅー(NG)' : `🍽️ ${plate.name}`, 0, -23);
+        } else if (selKeys.length) {
+          mCtx.fillText(`選択: ${selKeys.map((k) => INGREDIENTS[k].icon).join(' ')}`, 0, -23);
+        } else {
+          mCtx.fillText(`🫕 ${potLabel}`, 0, -23);
+        }
+        mCtx.restore();
+        mCtx.textBaseline = 'alphabetic';
+
+        for (let i = bubbles.length - 1; i >= 0; i--) {
+          const b = bubbles[i];
+          b.y -= 1.2;
+          b.a -= 0.018;
+          if (b.a <= 0) { bubbles.splice(i, 1); continue; }
+          mCtx.save();
+          mCtx.globalAlpha = b.a;
+          mCtx.fillStyle = '#9775fa';
+          mCtx.beginPath(); mCtx.arc(b.x, b.y, b.r, 0, Math.PI * 2); mCtx.fill();
+          mCtx.restore();
+        }
+      }
+
+      function drawMapCanvas() {
+        const card = mapCanvas.parentElement;
+        if (card && card.clientWidth > 0 && card.clientHeight > 0) {
+          mapCanvas.width = card.clientWidth;
+          mapCanvas.height = Math.max(130, card.clientHeight - 86);
+        }
+        const w = mapCanvas.width; const h = mapCanvas.height;
+        mapCtx.clearRect(0, 0, w, h);
+        mapCtx.fillStyle = '#f2faff'; mapCtx.fillRect(0, 0, w, h);
+
+        const zones = [
+          { label: '⚔️ りょうりたいけつば', x: 0.03, y: 0.05, w: 0.29, h: 0.36, col: '#f3f0ff' },
+          { label: '👑 お客さん来店ば',     x: 0.355,y: 0.05, w: 0.29, h: 0.36, col: '#ffe3ec' },
+          { label: '🎣 さかなつりば',       x: 0.68, y: 0.05, w: 0.29, h: 0.36, col: '#d0ebff' },
+          { label: '📕 レシピつくりば',     x: 0.03, y: 0.57, w: 0.29, h: 0.38, col: '#fff3bf' },
+          { label: '🍳 料理場',             x: 0.355,y: 0.36, w: 0.29, h: 0.44, col: '#ffe8cc' },
+          { label: '🌿 にわ',               x: 0.68, y: 0.57, w: 0.29, h: 0.38, col: '#d3f9d8' }
+        ];
+        zones.forEach((z) => {
+          drawGouacheRect(mapCtx, z.x * w, z.y * h, z.w * w, z.h * h, 14, z.col, '#38251e', false);
+          mapCtx.font = '900 12px "M PLUS Rounded 1c", sans-serif';
+          mapCtx.fillStyle = '#38251e'; mapCtx.textAlign = 'center'; mapCtx.textBaseline = 'middle';
+          mapCtx.fillText(z.label, (z.x + z.w * 0.5) * w, (z.y + z.h * 0.5) * h);
+        });
+      }
+
+      mapCanvas.addEventListener('click', (e) => {
+        const r = mapCanvas.getBoundingClientRect();
+        const nx = (e.clientX - r.left) / Math.max(1, r.width);
+        const ny = (e.clientY - r.top) / Math.max(1, r.height);
+        if (nx > 0.65 && ny > 0.5) {
+          harvest('garden');
+        } else if (nx > 0.65 && ny <= 0.5) {
+          harvest('fish');
+        } else if (nx <= 0.34 && ny <= 0.45) {
+          p1MapOverlay.classList.remove('open');
+          runBattle();
+        } else if (nx <= 0.34 && ny > 0.5) {
+          mode = 'free';
+          p1MapOverlay.classList.remove('open');
+          startBGM();
+          renderUI();
+          showToast('📕 レシピつくりば（じゆうにつくる）へ移動！');
+        } else {
+          mode = 'recipe';
+          p1MapOverlay.classList.remove('open');
+          startBGM();
+          renderUI();
+          showToast('🍳 料理場へ移動！');
+        }
+      });
+
+      function allRecipes() { return [...RECIPES, ...customRecipes]; }
+      function getRecipe() { return allRecipes().find((r) => r.id === selectedRecipeId) || RECIPES[0]; }
+
+      function toggleIngredient(key) {
+        if (selectedIngs[key]) {
+          delete selectedIngs[key];
+          playASMR('purr');
+          showToast(`${INGREDIENTS[key].name} の選択をもとどおりにしたよ`);
+        } else {
+          selectedIngs[key] = true;
+          playASMR('sizzle');
+          showToast(`🟩 ${INGREDIENTS[key].name} を選択！`);
+        }
+        renderUI();
+      }
+
+      function harvest(zone) {
+        if (zone === 'garden') {
+          playASMR('harvest');
+          save.stock.okra = (save.stock.okra || 0) + 5;
+          save.stock.mekabu = (save.stock.mekabu || 0) + 2;
+          save.stock.berry = (save.stock.berry || 0) + 2;
+          showToast('🌿 にわで おくら+5・めかぶ+2・いちご+2 ゲット！');
+        } else {
+          playASMR('fish');
+          save.stock.fish = (save.stock.fish || 0) + 3;
+          save.stock.shrimp = (save.stock.shrimp || 0) + 2;
+          showToast('🎣 さかなつりばで さかな+3・えび+2 ゲット！');
+        }
+        persist();
+        renderUI();
+      }
+
+      function cookDish() {
+        const keys = Object.keys(selectedIngs);
+        if (mode === 'recipe') {
+          const rec = getRecipe();
+          const missing = Object.entries(rec.needs).filter(([k, need]) => (save.stock[k] || 0) < need);
+          if (missing.length > 0) {
+            const txt = missing.map(([k, need]) => `${INGREDIENTS[k].name} ${save.stock[k] || 0}/${need}`).join('、');
+            playASMR('fail');
+            showToast(`材料が足りないよ（${txt}）！1P右上の🖼️ちずへ`);
+            return;
+          }
+          Object.entries(rec.needs).forEach(([k, need]) => { save.stock[k] -= need; });
+          selectedIngs = {};
+          plate = { name: rec.name, isPurpleStew: false, reward: rec.reward, asmr: rec.asmr };
+          playASMR(rec.asmr || 'sizzle');
+          persist(); renderUI();
+          showToast(`🍳 ${rec.name} 完成！2Pに出そう！`);
+        } else {
+          if (!keys.length) { showToast('⬜ の素材をタップして選んでね！'); return; }
+          const sorted = [...keys].sort().join(',');
+          const isBad = keys.length >= 3 && BAD_MIXES.some((b) => [...b].sort().join(',') === sorted);
+          keys.forEach((k) => { if (save.stock[k] > 0) save.stock[k] -= 1; });
+          selectedIngs = {};
+          if (isBad) {
+            plate = { name: 'むらさきのしちゅー', isPurpleStew: true, reward: 0, asmr: 'fail' };
+            for (let i = 0; i < 14; i++) {
+              bubbles.push({ x: mainCanvas.width * 0.5 + (Math.random() - 0.5) * 140, y: mainCanvas.height * 0.55, r: 5 + Math.random() * 6, a: 0.92 });
+            }
+            playASMR('fail');
+            showToast('😱 むらさきのしちゅーが完成…このままだと2Pに出せないよ！');
+          } else {
+            const rec = {
+              id: `custom_${Date.now()}`,
+              name: `じぶんレシピ「${keys.map((k) => INGREDIENTS[k].name).join('×')}」`,
+              needs: Object.fromEntries(keys.map((k) => [k, 1])),
+              reward: 170 + keys.length * 25,
+              asmr: 'craft'
+            };
+            customRecipes.push(rec);
+            selectedRecipeId = rec.id;
+            plate = { name: rec.name, isPurpleStew: false, reward: rec.reward, asmr: rec.asmr };
+            playASMR('craft');
+            showToast('📕 じぶんレシピを保存したよ！');
+          }
+          persist(); renderUI();
+        }
+      }
+
+      function serveDish() {
+        if (!plate) { showToast('まずは料理を作ろう！'); return; }
+        if (plate.isPurpleStew) {
+          playASMR('fail');
+          document.getElementById('p2Talk').textContent = '「うわ〜！むらさきのしちゅーは出せないにゃ…片づけてね！」';
+          showToast('❌ むらさきのしちゅーは2Pに出せないよ！');
+          return;
+        }
+        save.coins += plate.reward;
+        satisfaction = Math.min(100, satisfaction + 18);
+        orderIdx = (orderIdx + 1) % RECIPES.length;
+        document.getElementById('p2Talk').textContent = `「わぁ！${plate.name} 最高においしいにゃ〜！+${plate.reward}コイン！」`;
+        plate = null;
+        playASMR('bell');
+        persist(); renderUI();
+        showToast('🍽️ 2Pにお届け完了！');
+      }
+
+      function runBattle() {
+        mode = 'battle';
+        startBGM();
+        const picks = ['🫛', '🐟', '🍓', '🦐'];
+        const aiPick = picks[Math.floor(Math.random() * picks.length)];
+        const p1 = (plate && !plate.isPurpleStew ? plate.reward : 140) + Object.keys(selectedIngs).length * 25 + Math.floor(Math.random() * 100);
+        const ai = 120 + Math.floor(Math.random() * 130);
+        let msg = `🔥 AIシェフ勝利！(${p1} vs ${ai})`;
+        if (p1 >= ai) {
+          wins += 1;
+          save.coins += 100;
+          satisfaction = Math.min(100, satisfaction + 12);
+          msg = `🏆 1P勝利 vs AI！(${p1} vs ${ai}) +100コイン`;
+        }
+        battleInfo = { p1, ai, aiPick, msg };
+        playASMR('battle');
+        persist(); renderUI();
+        showToast(msg);
+      }
+
+      function renderUI() {
+        document.getElementById('p2Coins').textContent = `🪙 ${save.coins}`;
+        document.getElementById('p2Wins').textContent = `🏆 ${wins}勝`;
+        document.getElementById('p2CustomCnt').textContent = `📕 自作 ${customRecipes.length}`;
+        document.getElementById('satisfactionFill').style.width = `${satisfaction}%`;
+        document.getElementById('p2Name').textContent = p2Star ? '⭐ 星目ねこちゃん（2P）' : '🐱 ぷにっちゲスト（2P）';
+        document.getElementById('p2Order').textContent = `注文：${RECIPES[orderIdx].name}`;
+
+        const bgmBtn = document.getElementById('bgmToggleBtn');
+        const sfxBtn = document.getElementById('sfxToggleBtn');
+        bgmBtn.classList.toggle('off', !save.bgmEnabled);
+        sfxBtn.classList.toggle('off', !save.sfxEnabled);
+
+        const picker = document.getElementById('recipePicker');
+        picker.innerHTML = '';
+        if (mode === 'recipe') {
+          allRecipes().forEach((r) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = `btn ${r.id === selectedRecipeId ? 'gold' : ''}`;
+            b.style.minHeight = '30px';
+            b.style.padding = '3px 9px';
+            b.textContent = r.name;
+            b.addEventListener('click', () => { selectedRecipeId = r.id; renderUI(); });
+            picker.appendChild(b);
+          });
+        } else if (mode === 'free') {
+          picker.innerHTML = '<span class="pill">🔨 まぜて自作レシピ！（失敗でむらさきのしちゅー）</span>';
+        } else {
+          picker.innerHTML = `<span class="pill">${battleInfo.msg}</span>`;
+        }
+
+        const strip = document.getElementById('ingStrip');
+        strip.innerHTML = '';
+        const hint = document.getElementById('stockHint');
+
+        if (mode === 'recipe') {
+          const rec = getRecipe();
+          const entries = Object.entries(rec.needs);
+          const missing = entries.filter(([k, need]) => (save.stock[k] || 0) < need);
+          hint.textContent = missing.length ? '不足あり！1P右上の🖼️ちずへ' : '✅ そろったよ！';
+          entries.forEach(([k, need]) => {
+            const ing = INGREDIENTS[k];
+            const own = save.stock[k] || 0;
+            const isSel = !!selectedIngs[k];
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = `ing-box ${isSel ? 'selected' : (own < need ? 'missing' : '')}`;
+            b.textContent = `${isSel ? '🟩' : '⬜'} ${ing.icon} ${ing.name} ${own}/${need}`;
+            b.addEventListener('click', () => {
+              if (own <= 0 && !isSel) {
+                p1MapOverlay.classList.add('open');
+                drawMapCanvas();
+                showToast(`🖼️ 1Pちずの「${ing.zone === 'fish' ? 'さかなつりば' : 'にわ'}」をタップ！`);
+                return;
+              }
+              toggleIngredient(k);
+            });
+            strip.appendChild(b);
+          });
+        } else {
+          hint.textContent = '⬜→🟩トグル';
+          Object.values(INGREDIENTS).forEach((ing) => {
+            const own = save.stock[ing.id] || 0;
+            const isSel = !!selectedIngs[ing.id];
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = `ing-box ${isSel ? 'selected' : (own <= 0 ? 'missing' : '')}`;
+            b.textContent = `${isSel ? '🟩' : '⬜'} ${ing.icon} ${ing.name} (${own})`;
+            b.addEventListener('click', () => {
+              if (own <= 0 && !isSel) {
+                p1MapOverlay.classList.add('open');
+                drawMapCanvas();
+                return;
+              }
+              toggleIngredient(ing.id);
+            });
+            strip.appendChild(b);
+          });
+        }
+
+        const plateStatus = document.getElementById('plateStatus');
+        if (!plate) plateStatus.textContent = 'お皿：まだ空っぽ';
+        else if (plate.isPurpleStew) plateStatus.textContent = 'お皿：むらさきのしちゅー（出せないよ！）';
+        else plateStatus.textContent = `お皿：${plate.name}（+${plate.reward}）`;
+
+        const serveBtn = document.getElementById('serveBtn');
+        serveBtn.disabled = !plate || plate.isPurpleStew;
+        serveBtn.style.opacity = serveBtn.disabled ? '0.5' : '1';
+
+        document.getElementById('mapStockPill').textContent =
+          `🫛${save.stock.okra} 🫧${save.stock.mekabu} 🍓${save.stock.berry} 🐟${save.stock.fish} 🦐${save.stock.shrimp}`;
+      }
+
+      document.getElementById('bgmToggleBtn').addEventListener('click', () => {
+        save.bgmEnabled = !save.bgmEnabled;
+        persist();
+        if (save.bgmEnabled) {
+          startBGM();
+          showToast('🎵 BGM ON');
+        } else {
+          stopBGM();
+          showToast('🎵 BGM OFF');
+        }
+        renderUI();
+      });
+
+      document.getElementById('sfxToggleBtn').addEventListener('click', () => {
+        save.sfxEnabled = !save.sfxEnabled;
+        persist();
+        if (save.sfxEnabled) playASMR('bell');
+        showToast(save.sfxEnabled ? '🎶 効果音 ON' : '🎶 効果音 OFF');
+        renderUI();
+      });
+
+      document.getElementById('p2SwitchGuestBtn').addEventListener('click', () => { p2Star = !p2Star; playASMR('purr'); renderUI(); });
+      document.getElementById('p2OrderBtn').addEventListener('click', () => { orderIdx = (orderIdx + 1) % RECIPES.length; playASMR('purr'); renderUI(); });
+      document.getElementById('modeRecipeBtn').addEventListener('click', () => { mode = 'recipe'; startBGM(); renderUI(); });
+      document.getElementById('modeFreeBtn').addEventListener('click', () => { mode = 'free'; startBGM(); renderUI(); });
+      document.getElementById('modeBattleBtn').addEventListener('click', runBattle);
+      document.getElementById('cookBtn').addEventListener('click', cookDish);
+      document.getElementById('serveBtn').addEventListener('click', serveDish);
+      document.getElementById('clearPlateBtn').addEventListener('click', () => { plate = null; selectedIngs = {}; playASMR('purr'); renderUI(); });
+
+      document.getElementById('openMapBtn').addEventListener('click', () => { p1MapOverlay.classList.add('open'); playASMR('purr'); drawMapCanvas(); renderUI(); });
+      document.getElementById('closeMapBtn').addEventListener('click', () => { p1MapOverlay.classList.remove('open'); });
+      document.getElementById('harvestGardenBtn').addEventListener('click', () => harvest('garden'));
+      document.getElementById('harvestFishBtn').addEventListener('click', () => harvest('fish'));
+      document.getElementById('p2NiceBtn').addEventListener('click', () => { save.coins += 15; satisfaction = Math.min(100, satisfaction + 8); playASMR('bell'); persist(); renderUI(); showToast('👏 おいしい！+15コイン'); });
+      document.getElementById('p2HmmBtn').addEventListener('click', () => { playASMR('purr'); document.getElementById('p2Talk').textContent = '「むにゅ？注文どおりのねばねば料理も楽しみにしてるにゃ〜！」'; });
+      document.getElementById('p2PayBtn').addEventListener('click', () => {
+        save.coins += 25;
+        orderIdx = (orderIdx + 1) % RECIPES.length;
+        document.getElementById('p2Talk').textContent = '「🧾 お会計完了！つぎの注文もわくわくしてるにゃ〜！」';
+        playASMR('bell');
+        persist(); renderUI();
+        showToast('🧾 お会計完了！+25コイン');
+      });
+
+      renderUI();
+      let last = performance.now();
+      function tick(now) {
+        try {
+          const dt = Math.min(0.05, (now - last) / 1000);
+          last = now;
+          animTime += dt;
+          drawP2Canvas();
+          drawMainCanvas();
+          if (p1MapOverlay.classList.contains('open')) drawMapCanvas();
+        } catch (_) {}
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
